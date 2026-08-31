@@ -23,12 +23,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Agent Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: agent_code
 
       - name: Checkout Target Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.event.inputs.target_repo || 'krishna3006b/ordering-system' }}
           path: target_repo
