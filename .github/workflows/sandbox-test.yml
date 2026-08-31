@@ -11,7 +11,7 @@ jobs:
 
     steps:
       - name: Checkout Target Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.event.client_payload.target_repo }}
           token: ${{ secrets.GITHUB_TOKEN }}
