@@ -1,0 +1,98 @@
+name: CI & Security Quality Gate
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-typecheck:
+    name: Lint & Static Typing
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Linting Tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff mypy pydantic pydantic-settings fastapi
+
+      - name: Run Ruff Linter
+        run: ruff check app tests
+
+      - name: Run Ruff Formatter Check
+        run: ruff format --check app tests
+
+      - name: Run Mypy Type Check
+        run: mypy app
+
+  security-audit:
+    name: Dependency Security Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pip-audit
+        run: |
+          python -m pip install --upgrade pip
+          pip install pip-audit
+
+      - name: Run Dependency Audit
+        run: pip-audit -r requirements.txt --strict
+
+  test-and-coverage:
+    name: Unit Tests & Coverage Gate
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Pytest with Coverage Gate
+        env:
+          ENFORCE_WEBHOOK_SECRETS: "true"
+          GITHUB_WEBHOOK_SECRET: "test_github_secret_for_ci_123456789"
+          SLACK_SIGNING_SECRET: "test_slack_secret_for_ci_123456789"
+          GROQ_API_KEY: "mock_groq_key"
+        run: |
+          python -m pytest --cov=app --cov-report=term-missing --cov-report=xml --cov-fail-under=60
+
+      - name: Upload Coverage Artifact
+        if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.xml
